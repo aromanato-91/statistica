@@ -1,408 +1,1136 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8" />
-  <title>Statistica Gym</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- Tailwind per gli stili -->
-  <script src="https://cdn.tailwindcss.com"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistica Gym — Allenamento Interattivo</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'pop': 'pop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'shake': 'shake 0.4s ease-in-out',
+                    },
+                    keyframes: {
+                        pop: {
+                            '0%': { transform: 'scale(0.88)', opacity: '0' },
+                            '100%': { transform: 'scale(1)', opacity: '1' },
+                        },
+                        shake: {
+                            '0%, 100%': { transform: 'translateX(0)' },
+                            '20%, 60%': { transform: 'translateX(-6px)' },
+                            '40%, 80%': { transform: 'translateX(6px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            transition: background-color 0.3s ease, color 0.3s ease;
+            background-image: radial-gradient(circle at 1px 1px, rgba(99, 102, 241, 0.08) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+        .dark body {
+            background-image: radial-gradient(circle at 1px 1px, rgba(129, 140, 248, 0.07) 1px, transparent 0);
+        }
+        .number-tile {
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+    </style>
 </head>
-<body class="bg-slate-50">
-  <div id="root"></div>
+<body class="bg-slate-100/80 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-indigo-600 selection:text-white">
 
-  <!-- React + ReactDOM + Babel (per poter usare JSX direttamente nel browser) -->
-  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-
-  <script type="text/babel">
-    const { useState, useEffect, useMemo } = React;
-
-    const StatisticaApp = () => {
-      const [numbers, setNumbers] = useState([]);
-      const [isSorted, setIsSorted] = useState(false);
-      
-      const [inputs, setInputs] = useState({
-        media: '',
-        moda: '',
-        mediana: ''
-      });
-
-      const [feedback, setFeedback] = useState(null);
-      const [showExplanation, setShowExplanation] = useState(false);
-      
-      const [score, setScore] = useState(0);
-      const [streak, setStreak] = useState(0);
-
-      useEffect(() => {
-        generateNewSeries();
-      }, []);
-
-      const generateNewSeries = () => {
-        const newNumbers = Array.from({ length: 10 }, () => Math.floor(Math.random() * 10) + 1);
-        setNumbers(newNumbers);
-        setIsSorted(false);
-        setInputs({ media: '', moda: '', mediana: '' });
-        setFeedback(null);
-        setShowExplanation(false);
-      };
-
-      const toggleSort = () => {
-        setIsSorted(!isSorted);
-      };
-
-      const correctStats = useMemo(() => {
-        if (numbers.length === 0) return { mean: 0, mode: [], median: 0 };
-
-        const sum = numbers.reduce((a, b) => a + b, 0);
-        const mean = sum / numbers.length;
-
-        const sorted = [...numbers].sort((a, b) => a - b);
-        const mid = Math.floor(sorted.length / 2);
-        const median = (sorted[mid - 1] + sorted[mid]) / 2;
-
-        const counts = {};
-        numbers.forEach(num => {
-          counts[num] = (counts[num] || 0) + 1;
-        });
+    <!-- Contenitore Principale -->
+    <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-grow">
         
-        let maxFreq = 0;
-        Object.values(counts).forEach(count => {
-          if (count > maxFreq) maxFreq = count;
-        });
-
-        let modes = [];
-        if (maxFreq > 1) {
-          modes = Object.keys(counts)
-            .filter(key => counts[key] === maxFreq)
-            .map(Number)
-            .sort((a, b) => a - b);
-        }
-
-        return { mean, median, modes, sorted, sum };
-      }, [numbers]);
-
-      const checkAnswers = () => {
-        const userMedia = parseFloat(inputs.media.replace(',', '.'));
-        const userMediana = parseFloat(inputs.mediana.replace(',', '.'));
-        
-        const userModaInput = inputs.moda.split(/[\s,]+/).map(s => s.trim()).filter(s => s !== '');
-        const userModaNums = userModaInput.map(Number).sort((a, b) => a - b);
-        
-        const isMediaCorrect = Math.abs(userMedia - correctStats.mean) < 0.01;
-        const isMedianaCorrect = Math.abs(userMediana - correctStats.median) < 0.01;
-
-        let isModaCorrect = false;
-        if (correctStats.modes.length === 0) {
-          if (inputs.moda.toLowerCase().includes('nessuna') || inputs.moda.trim() === '') isModaCorrect = true;
-        } else {
-          if (userModaNums.length === correctStats.modes.length && 
-              userModaNums.every((val, index) => val === correctStats.modes[index])) {
-            isModaCorrect = true;
-          }
-        }
-
-        const allCorrect = isMediaCorrect && isMedianaCorrect && isModaCorrect;
-
-        setFeedback({
-          media: isMediaCorrect,
-          mediana: isMedianaCorrect,
-          moda: isModaCorrect,
-          allCorrect
-        });
-
-        setShowExplanation(true);
-
-        if (allCorrect) {
-          setScore(s => s + 100 + (streak * 10));
-          setStreak(s => s + 1);
-        } else {
-          setStreak(0);
-        }
-      };
-
-      const getDisplayNumbers = () => {
-        if (isSorted) return [...numbers].sort((a, b) => a - b);
-        return numbers;
-      };
-
-      return (
-        <div className="min-h-screen bg-slate-50 font-sans text-slate-800 p-4 md:p-8">
-          <div className="max-w-4xl mx-auto">
+        <!-- Top Bar: Brand + Punteggio Totale in Evidenza -->
+        <header class="bg-white/90 dark:bg-slate-900/90 backdrop-blur-md rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/90 dark:border-slate-800 mb-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
             
-            {/* Header */}
-            <header className="flex flex-col md:flex-row justify-between items-center mb-8 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-              <div>
-                <h1 className="text-3xl font-bold text-indigo-600 flex items-center gap-2">
-                  <span className="text-3xl">📊</span>
-                  Statistica Gym
-                </h1>
-                <p className="text-slate-500 mt-1">Allenamento per la verifica: Media, Moda, Mediana</p>
-              </div>
-              <div className="flex gap-4 mt-4 md:mt-0">
-                <div className="bg-orange-50 px-4 py-2 rounded-xl border border-orange-100 flex items-center gap-2">
-                  <span className="text-2xl">🏆</span>
-                  <div>
-                    <span className="text-xs text-orange-400 font-bold uppercase block">Punti</span>
-                    <span className="font-bold text-xl text-orange-600">{score}</span>
-                  </div>
+            <!-- Titolo e Sottotitolo -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-900 dark:bg-indigo-600 flex items-center justify-center text-white shadow-md shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                            Statistica Gym
+                        </h1>
+                        <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                            CNOS FAP Arese - Romanato • Media, Moda e Mediana
+                        </p>
+                    </div>
                 </div>
-                <div className="bg-blue-50 px-4 py-2 rounded-xl border border-blue-100 flex items-center gap-2">
-                  <div className="text-2xl">🔥</div>
-                  <div>
-                    <span className="text-xs text-blue-400 font-bold uppercase block">Serie</span>
-                    <span className="font-bold text-xl text-blue-600">{streak}</span>
-                  </div>
+
+                <!-- Controlli rapidi su mobile -->
+                <div class="flex lg:hidden items-center gap-1.5">
+                    <button id="btn-rules-mobile" title="Regole Punteggio" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" aria-label="Regole Punteggio">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </button>
+                    <button id="btn-report-mobile" title="Classifica / Riepilogo" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" aria-label="Riepilogo">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </button>
+                    <button id="btn-theme-mobile" title="Cambia Tema" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" aria-label="Cambia Tema">
+                        <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                        </svg>
+                        <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                    </button>
                 </div>
-              </div>
-            </header>
-
-            {/* Number Display Section */}
-            <section className="bg-indigo-600 rounded-3xl p-8 mb-8 text-white shadow-lg relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-32 bg-white opacity-5 rounded-full transform translate-x-10 -translate-y-10"></div>
-              
-              <div className="flex justify-between items-center mb-6 relative z-10">
-                <h2 className="text-xl font-medium opacity-90">La tua serie di dati (n=10)</h2>
-                <div className="flex gap-2">
-                  <button 
-                    onClick={toggleSort}
-                    className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 ${isSorted ? 'bg-green-400 text-green-900' : 'bg-indigo-500 hover:bg-indigo-400 text-white border border-indigo-400'}`}
-                  >
-                    {isSorted ? 'Numeri Ordinati' : 'Ordina Numeri'}
-                    <span>{isSorted ? '✅' : '➡️'}</span>
-                  </button>
-                  <button 
-                    onClick={generateNewSeries}
-                    className="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg text-sm font-semibold backdrop-blur-sm transition-all flex items-center gap-2"
-                  >
-                    <span>🔄</span>
-                    Nuova Serie
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 justify-center relative z-10">
-                {getDisplayNumbers().map((num, idx) => (
-                  <div 
-                    key={idx} 
-                    className={`w-14 h-14 md:w-16 md:h-16 flex items-center justify-center text-2xl md:text-3xl font-bold rounded-2xl shadow-inner transition-all transform hover:scale-110 ${isSorted ? 'bg-green-100 text-green-700' : 'bg-white text-indigo-600'}`}
-                  >
-                    {num}
-                  </div>
-                ))}
-              </div>
-              {isSorted && (
-                <p className="text-center mt-4 text-indigo-200 text-sm animate-pulse">
-                  Suggerimento: Ora che sono ordinati, è più facile trovare la mediana!
-                </p>
-              )}
-            </section>
-
-            {/* Input & Check Section */}
-            <div className="grid md:grid-cols-3 gap-6 mb-8">
-              
-              {/* Media Card */}
-              <Card 
-                title="Media" 
-                icon="🧮" 
-                color="blue"
-                description="La somma diviso il numero totale."
-              >
-                <input 
-                  type="text" 
-                  placeholder="Es. 5.5"
-                  className={`w-full p-4 text-center text-xl font-bold border-2 rounded-xl focus:outline-none focus:ring-4 transition-all ${
-                    feedback !== null 
-                      ? (feedback.media ? 'border-green-500 bg-green-50 text-green-700' : 'border-red-300 bg-red-50') 
-                      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'
-                  }`}
-                  value={inputs.media}
-                  onChange={(e) => setInputs({...inputs, media: e.target.value})}
-                  disabled={feedback?.allCorrect}
-                />
-              </Card>
-
-              {/* Moda Card */}
-              <Card 
-                title="Moda" 
-                icon="#" 
-                color="purple"
-                description="Il numero più frequente (o 'nessuna')."
-              >
-                <input 
-                  type="text" 
-                  placeholder="Es. 4 (o 4, 7)"
-                  className={`w-full p-4 text-center text-xl font-bold border-2 rounded-xl focus:outline-none focus:ring-4 transition-all ${
-                    feedback !== null 
-                      ? (feedback.moda ? 'border-green-500 bg-green-50 text-green-700' : 'border-red-300 bg-red-50') 
-                      : 'border-slate-200 focus:border-purple-500 focus:ring-purple-100'
-                  }`}
-                  value={inputs.moda}
-                  onChange={(e) => setInputs({...inputs, moda: e.target.value})}
-                  disabled={feedback?.allCorrect}
-                />
-              </Card>
-
-              {/* Mediana Card */}
-              <Card 
-                title="Mediana" 
-                icon="↔️" 
-                color="emerald"
-                description="Il valore centrale (ordina prima!)."
-              >
-                <input 
-                  type="text" 
-                  placeholder="Es. 6"
-                  className={`w-full p-4 text-center text-xl font-bold border-2 rounded-xl focus:outline-none focus:ring-4 transition-all ${
-                    feedback !== null 
-                      ? (feedback.mediana ? 'border-green-500 bg-green-50 text-green-700' : 'border-red-300 bg-red-50') 
-                      : 'border-slate-200 focus:border-emerald-500 focus:ring-emerald-100'
-                  }`}
-                  value={inputs.mediana}
-                  onChange={(e) => setInputs({...inputs, mediana: e.target.value})}
-                  disabled={feedback?.allCorrect}
-                />
-              </Card>
             </div>
 
-            {/* Action Button */}
-            <div className="text-center mb-12">
-              {!feedback?.allCorrect ? (
-                <button 
-                  onClick={checkAnswers}
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-lg font-bold py-4 px-12 rounded-2xl shadow-xl hover:shadow-2xl hover:-translate-y-1 transition-all flex items-center gap-3 mx-auto"
-                >
-                  <span>✅</span>
-                  Controlla Risposte
+            <!-- Scoreboard Centrale & Azioni Desktop -->
+            <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3">
+                
+                <!-- Contenitore Protetto Punteggio Totale e Serie -->
+                <div class="flex items-center gap-3 w-full sm:w-auto" id="score-container">
+                    <!-- Punteggio Totale (Hero Stat) -->
+                    <div class="flex-1 sm:flex-initial flex items-center gap-3 bg-gradient-to-r from-amber-500/15 to-orange-500/10 dark:from-amber-500/20 dark:to-orange-500/10 border border-amber-300/80 dark:border-amber-700/60 px-4 py-2.5 rounded-2xl">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+                            🏆
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-300">Punteggio Totale</div>
+                            <div class="flex items-baseline gap-1">
+                                <span id="ui-points" class="text-2xl font-extrabold text-slate-900 dark:text-white font-mono leading-none">0</span>
+                                <span class="text-xs font-bold text-amber-700 dark:text-amber-400">pt</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Serie Consecutiva (Streak) -->
+                    <div class="flex-1 sm:flex-initial flex items-center gap-3 bg-sky-500/10 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-800/70 px-4 py-2.5 rounded-2xl">
+                        <div class="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+                            🔥
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800 dark:text-sky-300">Serie</div>
+                            <div class="flex items-baseline gap-1">
+                                <span id="ui-streak" class="text-2xl font-extrabold text-slate-900 dark:text-white font-mono leading-none">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pulsanti Utility Desktop (Senza Audio) -->
+                <div class="hidden lg:flex items-center gap-1.5 pl-2 border-l border-slate-200 dark:border-slate-800">
+                    <button id="btn-rules" title="Come funziona il punteggio" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" aria-label="Regole Punteggio">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </button>
+                    <button id="btn-report" title="Risultato Finale per il Docente" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-bold text-xs transition-colors flex items-center gap-1.5 border border-indigo-200/70 dark:border-indigo-800/70">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Fine Sfida</span>
+                    </button>
+                    <button id="btn-theme" title="Cambia Tema" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors" aria-label="Cambia Tema">
+                        <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                        </svg>
+                        <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Barra Livelli di Difficoltà con Progressione Sbloccabile -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div class="grid grid-cols-3 gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm w-full sm:w-auto">
+                <button data-level="base" id="btn-level-base" class="level-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-slate-900 text-white dark:bg-indigo-600 shadow-sm flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                    <span>Base (n=7)</span>
+                    <span class="px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono">10 pt</span>
                 </button>
-              ) : (
-                <div className="animate-bounce">
-                  <button 
-                    onClick={generateNewSeries}
-                    className="bg-green-500 hover:bg-green-600 text-white text-lg font-bold py-4 px-12 rounded-2xl shadow-xl flex items-center gap-3 mx-auto"
-                  >
-                    <span>🔄</span>
-                    Prossimo Esercizio
-                  </button>
-                </div>
-              )}
+                <button data-level="intermedio" id="btn-level-intermedio" class="level-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/40 transition-all flex flex-col sm:flex-row items-center justify-center gap-1 cursor-not-allowed">
+                    <span class="flex items-center gap-1"><span id="lock-intermedio">🔒</span> Intermedio (n=10)</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] font-mono">15 pt</span>
+                </button>
+                <button data-level="avanzato" id="btn-level-avanzato" class="level-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/40 transition-all flex flex-col sm:flex-row items-center justify-center gap-1 cursor-not-allowed">
+                    <span class="flex items-center gap-1"><span id="lock-avanzato">🔒</span> Sfida (n=12)</span>
+                    <span class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] font-mono">20 pt</span>
+                </button>
             </div>
 
-            {/* Feedback & Explanations */}
-            {showExplanation && (
-              <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xl scroll-mt-10">
-                <h3 className="text-2xl font-bold mb-6 flex items-center gap-3 border-b pb-4">
-                  <span className="text-xl text-blue-500">ℹ️</span>
-                  Spiegazione Soluzione
-                </h3>
+            <div class="flex items-center justify-between sm:justify-end gap-3 px-1">
+                <span id="ui-bonus-hint" class="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Bonus serie attiva: <strong class="text-sky-600 dark:text-sky-400 font-mono" id="ui-current-bonus">+0 pt</strong>
+                </span>
+            </div>
+        </div>
 
-                <div className="grid gap-6">
-                  {/* Spiegazione Media */}
-                  <ExplanationRow 
-                    isCorrect={feedback.media} 
-                    label="Media Aritmetica" 
-                    formula="Somma ÷ Numero Elementi"
-                  >
-                    <div className="font-mono bg-slate-100 p-3 rounded-lg text-sm md:text-base">
-                      <span className="text-slate-500">({numbers.join(' + ')})</span>
-                      <span className="font-bold text-slate-800"> = {correctStats.sum}</span>
-                      <br/>
-                      <span className="text-slate-500">{correctStats.sum} ÷ 10</span> 
-                      <span className="font-bold text-blue-600"> = {correctStats.mean}</span>
+        <!-- Area Serie Numerica (Design Dark Slate / Indigo moderno) -->
+        <section class="bg-slate-900 dark:bg-slate-900 rounded-3xl p-5 sm:p-7 shadow-xl border border-slate-800 text-white mb-6 relative overflow-hidden">
+            <!-- Accento luminoso discreto -->
+            <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-500"></div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Serie di Dati</span>
+                        <span id="ui-n-badge" class="px-2.5 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-slate-200">n = 7</span>
+                        <span id="ui-sorted-pill" class="hidden px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">
+                            Ordinati ↑
+                        </span>
                     </div>
-                  </ExplanationRow>
-
-                  {/* Spiegazione Moda */}
-                  <ExplanationRow 
-                    isCorrect={feedback.moda} 
-                    label="Moda" 
-                    formula="Il numero più frequente"
-                  >
-                    <p className="text-slate-600">
-                      {correctStats.modes.length === 0 
-                        ? "Nessun numero si ripete più degli altri." 
-                        : `I numeri più frequenti sono: ${correctStats.modes.join(', ')}`}
+                    <p class="text-xs text-slate-400 mt-1">
+                        Calcola Media, Moda e Mediana per questa sequenza.
                     </p>
-                  </ExplanationRow>
-
-                  {/* Spiegazione Mediana */}
-                  <ExplanationRow 
-                    isCorrect={feedback.mediana} 
-                    label="Mediana" 
-                    formula="Valore centrale della serie ordinata"
-                  >
-                    <div className="bg-slate-50 p-3 rounded-lg overflow-x-auto">
-                      <div className="flex gap-2 min-w-max mb-2">
-                        {correctStats.sorted.map((n, i) => (
-                          <span key={i} className={`w-8 h-8 flex items-center justify-center rounded border ${
-                            (i === 4 || i === 5) ? 'bg-emerald-100 border-emerald-400 font-bold text-emerald-800' : 'bg-white border-slate-200 text-slate-400'
-                          }`}>
-                            {n}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="text-sm text-slate-600">
-                        Poiché abbiamo 10 numeri (pari), prendiamo i due centrali 
-                        <span className="font-bold text-emerald-600 mx-1">({correctStats.sorted[4]} e {correctStats.sorted[5]})</span> 
-                        e facciamo la media:
-                        <br/>
-                        ({correctStats.sorted[4]} + {correctStats.sorted[5]}) ÷ 2 = <span className="font-bold text-emerald-700 text-lg">{correctStats.median}</span>
-                      </p>
-                    </div>
-                  </ExplanationRow>
                 </div>
-              </div>
-            )}
 
-          </div>
-        </div>
-      );
-    };
+                <div class="flex items-center gap-2">
+                    <button id="btn-sort" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-bold text-slate-100 border border-slate-700 transition-all flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+                        </svg>
+                        <span id="btn-sort-text">Ordina Numeri</span>
+                    </button>
 
-    const Card = ({ title, icon, color, description, children }) => {
-      const colors = {
-        blue: 'text-blue-600 bg-blue-50',
-        purple: 'text-purple-600 bg-purple-50',
-        emerald: 'text-emerald-600 bg-emerald-50'
-      };
-
-      return (
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h3 className={`font-bold text-lg flex items-center gap-2 ${colors[color].split(' ')[0]}`}>
-                {title}
-              </h3>
-              <p className="text-xs text-slate-400 mt-1">{description}</p>
+                    <button id="btn-new" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-xs font-bold text-white transition-all flex items-center gap-2 shadow-md shadow-indigo-600/20">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Nuova Serie</span>
+                    </button>
+                </div>
             </div>
-            <div className={`p-2 rounded-lg ${colors[color]}`}>
-              <span className="text-xl">{icon}</span>
+
+            <!-- Griglia Numeri (Tessere pulite, nessun evidenziatore facile) -->
+            <div id="numbers-grid" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 py-2 min-h-[64px]">
+                <!-- Tessere generate da JS -->
             </div>
-          </div>
-          {children}
-        </div>
-      );
-    };
+        </section>
 
-    const ExplanationRow = ({ isCorrect, label, formula, children }) => (
-      <div className={`p-4 rounded-xl border-l-4 ${isCorrect ? 'border-green-500 bg-green-50/50' : 'border-red-400 bg-red-50/50'}`}>
-        <div className="flex items-center gap-2 mb-2">
-          <span className={`text-lg ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
-            {isCorrect ? '✅' : '❌'}
-          </span>
-          <h4 className="font-bold text-slate-800">{label}</h4>
-          <span className="text-xs text-slate-500 bg-white px-2 py-1 rounded border border-slate-200 ml-auto">
-            {formula}
-          </span>
-        </div>
-        <div className="pl-7">
-          {children}
-        </div>
-      </div>
-    );
+        <!-- Griglia Bento delle 3 Card di Risposta -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 mb-6">
+            
+            <!-- Card 1: MEDIA -->
+            <div id="card-mean" class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border-2 border-slate-200/90 dark:border-slate-800 transition-all flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 text-xs font-extrabold uppercase tracking-wider">
+                            1. Media
+                        </span>
+                        <span class="font-mono font-bold text-sm text-slate-400">x̄</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Somma di tutti i valori diviso <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">n</span>.
+                    </p>
+                </div>
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(<StatisticaApp />);
-  </script>
+                <div class="mt-4">
+                    <input type="text" id="input-mean" inputmode="decimal" autocomplete="off" placeholder="Es. 5,5" 
+                        class="w-full px-4 py-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono text-xl font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all">
+                    <div id="status-mean" class="mt-2 text-xs font-bold text-center min-h-[18px]"></div>
+                </div>
+            </div>
+
+            <!-- Card 2: MODA -->
+            <div id="card-mode" class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border-2 border-slate-200/90 dark:border-slate-800 transition-all flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-fuchsia-50 dark:bg-fuchsia-950/70 text-fuchsia-700 dark:text-fuchsia-300 text-xs font-extrabold uppercase tracking-wider">
+                            2. Moda
+                        </span>
+                        <span class="font-mono font-bold text-sm text-slate-400">Mo</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Il più frequente (se più di uno, separali con virgola; se tutti uguali, scrivili tutti o 'nessuna').
+                    </p>
+                </div>
+
+                <div class="mt-4">
+                    <input type="text" id="input-mode" autocomplete="off" placeholder="Es. 4 (o 4, 7)" 
+                        class="w-full px-4 py-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono text-xl font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-fuchsia-500 focus:bg-white dark:focus:bg-slate-900 transition-all">
+                    <div id="status-mode" class="mt-2 text-xs font-bold text-center min-h-[18px]"></div>
+                </div>
+            </div>
+
+            <!-- Card 3: MEDIANA -->
+            <div id="card-median" class="bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-sm border-2 border-slate-200/90 dark:border-slate-800 transition-all flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold uppercase tracking-wider">
+                            3. Mediana
+                        </span>
+                        <span class="font-mono font-bold text-sm text-slate-400">Me</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Il valore centrale della serie ordinata (o media dei due centrali).
+                    </p>
+                </div>
+
+                <div class="mt-4">
+                    <input type="text" id="input-median" inputmode="decimal" autocomplete="off" placeholder="Es. 6" 
+                        class="w-full px-4 py-3.5 rounded-2xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono text-xl font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-slate-900 transition-all">
+                    <div id="status-median" class="mt-2 text-xs font-bold text-center min-h-[18px]"></div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Pulsante Controllo -->
+        <div class="flex flex-col items-center justify-center gap-2.5">
+            <button id="btn-check" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-extrabold text-base shadow-lg shadow-slate-900/15 dark:shadow-indigo-600/25 active:scale-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer">
+                <svg class="w-5 h-5 text-emerald-400 dark:text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+                <span id="btn-check-text">Controlla Risposte</span>
+            </button>
+            <span class="text-[11px] text-slate-400 dark:text-slate-500">Premi <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[10px]">Invio</kbd> per inviare</span>
+        </div>
+
+        <!-- Pannello Svolgimento Guidato (Mostrato SOLO dopo la verifica) -->
+        <section id="explanation-panel" class="hidden mt-8 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm animate-pop">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3.5 mb-4">
+                <h4 class="font-extrabold text-base flex items-center gap-2 text-slate-900 dark:text-white">
+                    <span>📐</span>
+                    <span>Svolgimento e Soluzione</span>
+                </h4>
+                <div class="flex items-center gap-2">
+                    <span id="round-points-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        +10 pt
+                    </span>
+                    <span id="total-points-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 font-mono">
+                        Totale: 10 pt
+                    </span>
+                </div>
+            </div>
+            <div id="explanation-content" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <!-- Contenuto dinamico -->
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="py-5 text-center text-xs text-slate-400 dark:text-slate-600 border-t border-slate-200/70 dark:border-slate-900">
+        Statistica Gym • CNOS FAP Arese - Romanato
+    </footer>
+
+    <!-- Modale Regole Punteggio -->
+    <div id="modal-rules" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl animate-pop">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>🎯</span> Come si calcola il Punteggio
+                </h3>
+                <button id="btn-close-rules" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                    <div class="font-bold text-slate-900 dark:text-white mb-1">1. Punti per Difficoltà (3 su 3 esatti)</div>
+                    <ul class="space-y-1 font-mono text-xs">
+                        <li>• <strong>Base (n=7):</strong> 10 punti base</li>
+                        <li>• <strong>Intermedio (n=10):</strong> 15 punti base (1.5x)</li>
+                        <li>• <strong>Sfida (n=12):</strong> 20 punti base (2x)</li>
+                    </ul>
+                </div>
+                <div class="p-3 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/50">
+                    <div class="font-bold text-sky-900 dark:text-sky-300 mb-1">2. Bonus Serie Consecutiva (🔥)</div>
+                    <p class="leading-relaxed">
+                        Ogni esercizio completato al 100% aumenta la tua serie e aggiunge <strong>+2 pt</strong> (moltiplicati per il livello) fino a un massimo di <strong>+20 pt extra</strong> a serie! Se sbagli anche solo una risposta, la serie riparte da 0.
+                    </p>
+                </div>
+                <div class="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50">
+                    <div class="font-bold text-amber-900 dark:text-amber-300 mb-1">3. Punti Parziali</div>
+                    <p class="leading-relaxed">
+                        Se indovini 1 o 2 risposte su 3 ottieni comunque un piccolo punteggio parziale, ma la serie consecutiva si azzera.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale Riepilogo / Fine Sfida per Classifica -->
+    <div id="modal-report" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl animate-pop">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>🏆</span> Risultato Finale Sfida
+                </h3>
+                <button id="btn-close-modal" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Box Grande Punteggio Totale per colpo d'occhio del docente -->
+            <div class="bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl p-5 text-white text-center mb-4 shadow-lg shadow-amber-500/20">
+                <div class="text-xs font-extrabold uppercase tracking-widest opacity-90">Punteggio Totale Raggiunto</div>
+                <div id="rep-big-points" class="text-4xl sm:text-5xl font-extrabold font-mono my-1">0 pt</div>
+                <div id="rep-accuracy" class="text-xs font-medium opacity-90">0 esercizi perfetti su 0 tentativi</div>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-4 space-y-2.5 border border-slate-200/70 dark:border-slate-700/70 mb-4">
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-slate-500 dark:text-slate-400">Serie Attuale:</span>
+                    <span id="rep-streak-curr" class="font-mono font-bold text-sky-600 dark:text-sky-400">0</span>
+                </div>
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-slate-500 dark:text-slate-400">Serie Migliore (Record):</span>
+                    <span id="rep-streak-max" class="font-mono font-bold text-indigo-600 dark:text-indigo-400">0</span>
+                </div>
+                <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Sigillo Anti-Manomissione</div>
+                    <div id="rep-hash" class="font-mono text-xs bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-center font-bold tracking-widest text-slate-700 dark:text-slate-300 select-all">
+                        ---
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button id="btn-copy-report" class="flex-1 py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white text-xs font-bold transition-colors">
+                    Copia Risultato
+                </button>
+                <button id="btn-reset-stats" class="py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-bold transition-colors">
+                    Nuova Partita
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="px-4 py-3 rounded-2xl shadow-xl text-sm font-semibold flex items-center gap-2.5 bg-slate-900 text-white dark:bg-white dark:text-slate-900 border border-slate-700 dark:border-slate-200">
+            <span id="toast-icon">ℹ️</span>
+            <span id="toast-msg">Messaggio</span>
+        </div>
+    </div>
+
+    <!-- Logica Applicativa Protetta in Closure (IIFE) -->
+    <script>
+        (function() {
+            'use strict';
+
+            /**
+             * 1. MOTORE DI SICUREZZA E INTEGRITÀ (ANTI-CHEAT)
+             */
+            const SECRET_SALT = 'SG_2026_PRO_#9482_STAT';
+            const STORAGE_KEY = 'statistica_gym_vault_v4';
+
+            function computeSignature(pts, stk, maxStk, solved, total, sBase, sInter) {
+                const payload = `${SECRET_SALT}|P:${pts}|S:${stk}|M:${maxStk}|C:${solved}|T:${total}|B:${sBase}|I:${sInter}`;
+                let h1 = 0x811c9dc5;
+                let h2 = 0x1b873593;
+                for (let i = 0; i < payload.length; i++) {
+                    const ch = payload.charCodeAt(i);
+                    h1 ^= ch;
+                    h1 = Math.imul(h1, 0x01000193);
+                    h2 ^= (ch + i);
+                    h2 = Math.imul(h2, 0x85ebca6b);
+                }
+                return ((h1 >>> 0).toString(16).padStart(8, '0') + '-' + (h2 >>> 0).toString(16).padStart(8, '0')).toUpperCase();
+            }
+
+            const vault = {
+                points: 0,
+                streak: 0,
+                maxStreak: 0,
+                solvedCount: 0,
+                totalAttempts: 0,
+                solvedBase: 0,
+                solvedIntermedio: 0,
+                signature: ''
+            };
+
+            const game = {
+                level: 'base', // 'base' (1x) | 'intermedio' (1.5x) | 'avanzato' (2x)
+                numbers: [],
+                isSorted: false,
+                isRoundEvaluated: false,
+                solution: null
+            };
+
+            function isLevelUnlocked(lvl) {
+                if (lvl === 'base') return true;
+                if (lvl === 'intermedio') return vault.solvedBase >= 1;
+                if (lvl === 'avanzato') return vault.solvedIntermedio >= 1;
+                return false;
+            }
+
+            function getLevelMultiplier() {
+                if (game.level === 'avanzato') return 2;
+                if (game.level === 'intermedio') return 1.5;
+                return 1;
+            }
+
+            function getCurrentStreakBonus() {
+                const baseBonus = Math.min(vault.streak * 2, 10);
+                return Math.round(baseBonus * getLevelMultiplier());
+            }
+
+            function loadVault() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        vault.signature = computeSignature(0, 0, 0, 0, 0, 0, 0);
+                        return;
+                    }
+                    const parsed = JSON.parse(raw);
+                    const sBase = Number(parsed.solvedBase) || 0;
+                    const sInter = Number(parsed.solvedIntermedio) || 0;
+                    const expectedSig = computeSignature(
+                        Number(parsed.points) || 0,
+                        Number(parsed.streak) || 0,
+                        Number(parsed.maxStreak) || 0,
+                        Number(parsed.solvedCount) || 0,
+                        Number(parsed.totalAttempts) || 0,
+                        sBase,
+                        sInter
+                    );
+
+                    if (parsed.signature === expectedSig && parsed.points >= 0 && parsed.streak >= 0) {
+                        vault.points = parsed.points;
+                        vault.streak = parsed.streak;
+                        vault.maxStreak = parsed.maxStreak;
+                        vault.solvedCount = parsed.solvedCount;
+                        vault.totalAttempts = parsed.totalAttempts;
+                        vault.solvedBase = sBase;
+                        vault.solvedIntermedio = sInter;
+                        vault.signature = expectedSig;
+                    } else {
+                        resetVault(true);
+                    }
+                } catch (e) {
+                    resetVault(false);
+                }
+            }
+
+            function saveVault() {
+                vault.signature = computeSignature(
+                    vault.points,
+                    vault.streak,
+                    vault.maxStreak,
+                    vault.solvedCount,
+                    vault.totalAttempts,
+                    vault.solvedBase,
+                    vault.solvedIntermedio
+                );
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(vault));
+                } catch (e) {}
+            }
+
+            function resetVault(tampered = false) {
+                vault.points = 0;
+                vault.streak = 0;
+                vault.maxStreak = 0;
+                vault.solvedCount = 0;
+                vault.totalAttempts = 0;
+                vault.solvedBase = 0;
+                vault.solvedIntermedio = 0;
+                game.level = 'base';
+                saveVault();
+                syncScoreUI();
+                updateLevelButtonsUI();
+                if (tampered) {
+                    showToast('⚠️ Rilevata manomissione dati: punteggio azzerato!', 'error');
+                }
+            }
+
+            function verifyVaultIntegrity() {
+                const check = computeSignature(
+                    vault.points,
+                    vault.streak,
+                    vault.maxStreak,
+                    vault.solvedCount,
+                    vault.totalAttempts,
+                    vault.solvedBase,
+                    vault.solvedIntermedio
+                );
+                if (vault.signature !== check) {
+                    resetVault(true);
+                    return false;
+                }
+                return true;
+            }
+
+            /**
+             * 2. MOTORE MATEMATICO (MEDIA, MODA, MEDIANA)
+             */
+            function calculateStatistics(arr) {
+                const n = arr.length;
+                const sorted = [...arr].sort((a, b) => a - b);
+
+                const sum = arr.reduce((acc, v) => acc + v, 0);
+                const rawMean = sum / n;
+                const mean = Math.round(rawMean * 100) / 100;
+
+                const freqMap = new Map();
+                let maxFreq = 0;
+                sorted.forEach(num => {
+                    const f = (freqMap.get(num) || 0) + 1;
+                    freqMap.set(num, f);
+                    if (f > maxFreq) maxFreq = f;
+                });
+
+                let modes = [];
+                freqMap.forEach((f, num) => {
+                    if (f === maxFreq) modes.push(num);
+                });
+                modes.sort((a, b) => a - b);
+
+                // Vero se tutti i valori distinti della serie compaiono lo stesso numero di volte (es. tutti 1 volta)
+                const isUniform = (modes.length === freqMap.size);
+
+                let median;
+                let medianIndices = [];
+                if (n % 2 === 1) {
+                    const mid = Math.floor(n / 2);
+                    median = sorted[mid];
+                    medianIndices = [mid];
+                } else {
+                    const mid1 = n / 2 - 1;
+                    const mid2 = n / 2;
+                    median = Math.round(((sorted[mid1] + sorted[mid2]) / 2) * 100) / 100;
+                    medianIndices = [mid1, mid2];
+                }
+
+                return { n, sum, sorted, mean, modes, maxFreq, isUniform, median, medianIndices };
+            }
+
+            /**
+             * 3. GENERAZIONE SERIE
+             */
+            function generateSeries() {
+                let n = 7;
+                let maxVal = 10;
+                if (game.level === 'intermedio') {
+                    n = 10;
+                    maxVal = 12;
+                } else if (game.level === 'avanzato') {
+                    n = 12;
+                    maxVal = 20;
+                }
+
+                const nums = [];
+                for (let i = 0; i < n; i++) {
+                    if (i > 2 && Math.random() < 0.35) {
+                        const pickExisting = nums[Math.floor(Math.random() * nums.length)];
+                        nums.push(pickExisting);
+                    } else {
+                        nums.push(Math.floor(Math.random() * maxVal) + 1);
+                    }
+                }
+
+                for (let i = nums.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [nums[i], nums[j]] = [nums[j], nums[i]];
+                }
+
+                game.numbers = nums;
+                game.isSorted = false;
+                game.isRoundEvaluated = false;
+                game.solution = calculateStatistics(nums);
+
+                resetRoundUI();
+                renderNumbers();
+                updateBonusHint();
+            }
+
+            /**
+             * 4. VALIDAZIONE INPUT
+             */
+            function parseNumberInput(str) {
+                if (!str || typeof str !== 'string') return NaN;
+                const cleaned = str.trim().replace(',', '.');
+                if (cleaned === '') return NaN;
+                return Number(cleaned);
+            }
+
+            function checkMeanAnswer(inputStr, correctMean) {
+                const val = parseNumberInput(inputStr);
+                if (isNaN(val)) return false;
+                return Math.abs(val - correctMean) <= 0.021;
+            }
+
+            function checkMedianAnswer(inputStr, correctMedian) {
+                const val = parseNumberInput(inputStr);
+                if (isNaN(val)) return false;
+                return Math.abs(val - correctMedian) <= 0.011;
+            }
+
+            function checkModeAnswer(inputStr, correctModes, isUniform) {
+                if (!inputStr || typeof inputStr !== 'string') return false;
+                const raw = inputStr.trim().toLowerCase();
+                if (raw === '') return false;
+
+                // Se tutti i valori hanno la stessa frequenza, accetta anche "nessuna", "nessuno", "no", "none"
+                if (isUniform && ['nessuna', 'nessuno', 'no', 'none'].includes(raw)) {
+                    return true;
+                }
+
+                const tokens = raw.split(/[\s,;e-]+/).filter(t => t.length > 0);
+                if (tokens.length !== correctModes.length) return false;
+
+                const parsedTokens = tokens.map(t => Number(t)).filter(n => !isNaN(n));
+                if (parsedTokens.length !== correctModes.length) return false;
+
+                const uniqueUserModes = Array.from(new Set(parsedTokens)).sort((a, b) => a - b);
+                if (uniqueUserModes.length !== correctModes.length) return false;
+
+                return uniqueUserModes.every((val, idx) => val === correctModes[idx]);
+            }
+
+            /**
+             * 5. RENDERING INTERFACCIA E PROTEZIONE DOM
+             */
+            const elNumbersGrid = document.getElementById('numbers-grid');
+            const elUiPoints = document.getElementById('ui-points');
+            const elUiStreak = document.getElementById('ui-streak');
+            const elUiNBadge = document.getElementById('ui-n-badge');
+            const elUiSortedPill = document.getElementById('ui-sorted-pill');
+
+            let isInternalDomUpdate = false;
+
+            function updateBonusHint() {
+                const bonus = getCurrentStreakBonus();
+                document.getElementById('ui-current-bonus').textContent = `+${bonus} pt`;
+            }
+
+            function updateLevelButtonsUI() {
+                const lockInter = document.getElementById('lock-intermedio');
+                const lockAvanz = document.getElementById('lock-avanzato');
+                if (lockInter) lockInter.textContent = isLevelUnlocked('intermedio') ? '' : '🔒';
+                if (lockAvanz) lockAvanz.textContent = isLevelUnlocked('avanzato') ? '' : '🔒';
+
+                document.querySelectorAll('.level-btn').forEach(btn => {
+                    const lvl = btn.getAttribute('data-level');
+                    const unlocked = isLevelUnlocked(lvl);
+                    const isActive = (lvl === game.level);
+                    const badge = btn.querySelector('span:last-child');
+
+                    if (!unlocked) {
+                        btn.className = 'level-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/40 transition-all flex flex-col sm:flex-row items-center justify-center gap-1 cursor-not-allowed opacity-75';
+                        if (badge) badge.className = 'px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] font-mono';
+                    } else if (isActive) {
+                        btn.className = 'level-btn px-3.5 py-2 rounded-xl text-xs font-bold transition-all bg-slate-900 text-white dark:bg-indigo-600 shadow-sm flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer';
+                        if (badge) badge.className = 'px-1.5 py-0.5 rounded bg-white/20 text-[10px] font-mono';
+                    } else {
+                        btn.className = 'level-btn px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer';
+                        if (badge) badge.className = 'px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] font-mono';
+                    }
+                });
+            }
+
+            function syncScoreUI() {
+                isInternalDomUpdate = true;
+                elUiPoints.textContent = vault.points;
+                elUiStreak.textContent = vault.streak;
+                updateBonusHint();
+                updateLevelButtonsUI();
+                setTimeout(() => { isInternalDomUpdate = false; }, 0);
+            }
+
+            const domGuard = new MutationObserver(() => {
+                if (isInternalDomUpdate) return;
+                if (elUiPoints.textContent !== String(vault.points) || elUiStreak.textContent !== String(vault.streak)) {
+                    syncScoreUI();
+                    showToast('🛡️ Modifica manuale bloccata! Risolvi gli esercizi per fare punti.', 'error');
+                }
+            });
+            domGuard.observe(document.getElementById('score-container'), {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+
+            function renderNumbers() {
+                const listToRender = game.isSorted ? game.solution.sorted : game.numbers;
+                elUiNBadge.textContent = `n = ${listToRender.length}`;
+                elNumbersGrid.innerHTML = '';
+
+                listToRender.forEach((num, idx) => {
+                    const tile = document.createElement('div');
+                    // Evidenzia i valori centrali SOLO DOPO che il turno è stato controllato e valutato!
+                    const revealMedian = game.isRoundEvaluated && game.isSorted && game.solution.medianIndices.includes(idx);
+
+                    let baseClasses = 'number-tile w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center font-mono text-xl sm:text-2xl font-extrabold shadow-md select-none animate-pop ';
+                    if (revealMedian) {
+                        baseClasses += 'bg-amber-400 text-slate-950 ring-4 ring-amber-300/50 scale-105';
+                    } else {
+                        baseClasses += 'bg-white text-slate-900 border border-slate-200';
+                    }
+
+                    tile.className = baseClasses;
+                    tile.style.animationDelay = `${idx * 20}ms`;
+                    tile.textContent = num;
+                    elNumbersGrid.appendChild(tile);
+                });
+
+                const btnSortText = document.getElementById('btn-sort-text');
+                if (game.isSorted) {
+                    btnSortText.textContent = 'Ordine Originale';
+                    elUiSortedPill.classList.remove('hidden');
+                } else {
+                    btnSortText.textContent = 'Ordina Numeri';
+                    elUiSortedPill.classList.add('hidden');
+                }
+            }
+
+            function formatItalianNumber(num) {
+                return String(num).replace('.', ',');
+            }
+
+            function resetRoundUI() {
+                const fields = ['mean', 'mode', 'median'];
+                fields.forEach(f => {
+                    const input = document.getElementById(`input-${f}`);
+                    const card = document.getElementById(`card-${f}`);
+                    const status = document.getElementById(`status-${f}`);
+
+                    input.value = '';
+                    input.disabled = false;
+                    card.classList.remove('border-emerald-500', 'dark:border-emerald-500', 'border-rose-500', 'dark:border-rose-500', 'animate-shake');
+                    card.classList.add('border-slate-200/90', 'dark:border-slate-800');
+                    status.textContent = '';
+                    status.className = 'mt-2 text-xs font-bold text-center min-h-[18px]';
+                });
+
+                document.getElementById('explanation-panel').classList.add('hidden');
+                document.getElementById('btn-check-text').textContent = 'Controlla Risposte';
+            }
+
+            function setFieldResult(field, isCorrect, correctDisplayText) {
+                const input = document.getElementById(`input-${field}`);
+                const card = document.getElementById(`card-${field}`);
+                const status = document.getElementById(`status-${field}`);
+
+                input.disabled = true;
+                card.classList.remove('border-slate-200/90', 'dark:border-slate-800');
+
+                if (isCorrect) {
+                    card.classList.add('border-emerald-500', 'dark:border-emerald-500');
+                    status.textContent = '✓ Esatto!';
+                    status.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                } else {
+                    card.classList.add('border-rose-500', 'dark:border-rose-500', 'animate-shake');
+                    status.textContent = `✗ Corretto: ${correctDisplayText}`;
+                    status.classList.add('text-rose-600', 'dark:text-rose-400');
+                }
+            }
+
+            function showGuidedExplanation(pointsEarned) {
+                const sol = game.solution;
+                const panel = document.getElementById('explanation-panel');
+                const content = document.getElementById('explanation-content');
+                const badge = document.getElementById('round-points-badge');
+                const totalPill = document.getElementById('total-points-pill');
+
+                badge.textContent = pointsEarned > 0 ? `+${pointsEarned} pt guadagnati` : '0 pt';
+                badge.className = pointsEarned > 0
+                    ? 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
+
+                totalPill.textContent = `Totale: ${vault.points} pt`;
+
+                const meanFormula = `${sol.sum} ÷ ${sol.n} = <strong>${formatItalianNumber(sol.mean)}</strong>`;
+                
+                let modeText = '';
+                if (sol.isUniform) {
+                    modeText = `Tutti i numeri compaiono <strong>${sol.maxFreq} ${sol.maxFreq === 1 ? 'volta' : 'volte'}</strong>: sono tutti moda (<strong>${sol.modes.join(', ')}</strong>) oppure <strong>nessuna</strong>.`;
+                } else if (sol.modes.length === 1) {
+                    modeText = `Il numero <strong>${sol.modes[0]}</strong> compare <strong>${sol.maxFreq}</strong> volte (più di tutti).`;
+                } else {
+                    modeText = `I numeri <strong>${sol.modes.join(', ')}</strong> compaiono tutti <strong>${sol.maxFreq}</strong> volte (freq. massima).`;
+                }
+
+                let medianText = '';
+                if (sol.n % 2 === 1) {
+                    medianText = `Con n=${sol.n} (dispari), il valore centrale evidenziato in oro è <strong>${formatItalianNumber(sol.median)}</strong>.`;
+                } else {
+                    const v1 = sol.sorted[sol.medianIndices[0]];
+                    const v2 = sol.sorted[sol.medianIndices[1]];
+                    medianText = `I due centrali (in oro) sono ${v1} e ${v2}. Media: (${v1}+${v2})÷2 = <strong>${formatItalianNumber(sol.median)}</strong>.`;
+                }
+
+                content.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50">
+                        <div class="font-extrabold text-blue-700 dark:text-blue-400 mb-1">1. Calcolo Media</div>
+                        <p class="leading-relaxed">Somma = ${sol.sum}.<br>${meanFormula}</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-fuchsia-50/70 dark:bg-fuchsia-950/30 border border-fuchsia-100 dark:border-fuchsia-900/50">
+                        <div class="font-extrabold text-fuchsia-700 dark:text-fuchsia-400 mb-1">2. Analisi Moda</div>
+                        <p class="leading-relaxed">${modeText}</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                        <div class="font-extrabold text-emerald-700 dark:text-emerald-400 mb-1">3. Calcolo Mediana</div>
+                        <p class="leading-relaxed">${medianText}</p>
+                    </div>
+                `;
+
+                panel.classList.remove('hidden');
+            }
+
+            /**
+             * 6. VALUTAZIONE RISPOSTE E ASSEGNAZIONE PUNTI
+             */
+            function handleCheckAnswers() {
+                if (game.isRoundEvaluated) {
+                    generateSeries();
+                    return;
+                }
+
+                if (!verifyVaultIntegrity()) return;
+
+                const meanIn = document.getElementById('input-mean').value;
+                const modeIn = document.getElementById('input-mode').value;
+                const medianIn = document.getElementById('input-median').value;
+
+                if (!meanIn.trim() || !modeIn.trim() || !medianIn.trim()) {
+                    showToast('Compila tutti e tre i campi prima di controllare!', 'info');
+                    return;
+                }
+
+                const sol = game.solution;
+                const okMean = checkMeanAnswer(meanIn, sol.mean);
+                const okMode = checkModeAnswer(modeIn, sol.modes, sol.isUniform);
+                const okMedian = checkMedianAnswer(medianIn, sol.median);
+
+                const modeDisplay = sol.isUniform
+                    ? `${sol.modes.join(', ')} (o nessuna)`
+                    : sol.modes.join(', ');
+
+                setFieldResult('mean', okMean, formatItalianNumber(sol.mean));
+                setFieldResult('mode', okMode, modeDisplay);
+                setFieldResult('median', okMedian, formatItalianNumber(sol.median));
+
+                const correctCount = (okMean ? 1 : 0) + (okMode ? 1 : 0) + (okMedian ? 1 : 0);
+                let roundPoints = 0;
+                const mult = getLevelMultiplier();
+
+                vault.totalAttempts += 1;
+
+                if (correctCount === 3) {
+                    const wasInterUnlocked = isLevelUnlocked('intermedio');
+                    const wasAvanzUnlocked = isLevelUnlocked('avanzato');
+
+                    vault.streak += 1;
+                    vault.solvedCount += 1;
+                    if (game.level === 'base') vault.solvedBase += 1;
+                    if (game.level === 'intermedio') vault.solvedIntermedio += 1;
+                    if (vault.streak > vault.maxStreak) vault.maxStreak = vault.streak;
+
+                    const streakBonusBase = Math.min((vault.streak - 1) * 2, 10);
+                    roundPoints = Math.round((10 + streakBonusBase) * mult);
+                    vault.points += roundPoints;
+
+                    if (!wasInterUnlocked && isLevelUnlocked('intermedio')) {
+                        showToast(`🔓 Livello Intermedio sbloccato! (+${roundPoints} pt)`, 'success');
+                    } else if (!wasAvanzUnlocked && isLevelUnlocked('avanzato')) {
+                        showToast(`🔓 Livello Sfida sbloccato! (+${roundPoints} pt)`, 'success');
+                    } else {
+                        showToast(`🎉 Perfetto! +${roundPoints} pt (Totale: ${vault.points} pt)`, 'success');
+                    }
+                } else {
+                    vault.streak = 0;
+                    if (correctCount > 0) {
+                        roundPoints = Math.round(correctCount * 2 * mult);
+                        vault.points += roundPoints;
+                        showToast(`Quasi! ${correctCount}/3 esatti (+${roundPoints} pt) — Serie azzerata`, 'info');
+                    } else {
+                        showToast('0 su 3 esatti — Controlla lo svolgimento qui sotto.', 'error');
+                    }
+                }
+
+                game.isRoundEvaluated = true;
+                game.isSorted = true; // Ordina per mostrare la soluzione visiva
+
+                saveVault();
+                syncScoreUI();
+                renderNumbers();
+                showGuidedExplanation(roundPoints);
+
+                document.getElementById('btn-check-text').textContent = 'Prossima Serie →';
+            }
+
+            /**
+             * 7. UTILITY UI (TOAST, TEMA, MODALI)
+             */
+            let toastTimeout = null;
+            function showToast(message, type = 'info') {
+                const toast = document.getElementById('toast');
+                const icon = document.getElementById('toast-icon');
+                const msg = document.getElementById('toast-msg');
+
+                const icons = { success: '✅', error: '⚠️', info: '💡' };
+                icon.textContent = icons[type] || 'ℹ️';
+                msg.textContent = message;
+
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.add('translate-y-20', 'opacity-0');
+                }, 3200);
+            }
+
+            function openReportModal() {
+                if (!verifyVaultIntegrity()) return;
+                document.getElementById('rep-big-points').textContent = `${vault.points} pt`;
+                document.getElementById('rep-accuracy').textContent = `${vault.solvedCount} esercizi perfetti su ${vault.totalAttempts} tentativi`;
+                document.getElementById('rep-streak-curr').textContent = `${vault.streak}`;
+                document.getElementById('rep-streak-max').textContent = `${vault.maxStreak}`;
+                document.getElementById('rep-hash').textContent = vault.signature;
+
+                const modal = document.getElementById('modal-report');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function closeReportModal() {
+                const modal = document.getElementById('modal-report');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+
+            function openRulesModal() {
+                const modal = document.getElementById('modal-rules');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            function closeRulesModal() {
+                const modal = document.getElementById('modal-rules');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+
+            function toggleTheme() {
+                document.documentElement.classList.toggle('dark');
+            }
+
+            /**
+             * 8. EVENT LISTENERS
+             */
+            document.getElementById('btn-sort').addEventListener('click', () => {
+                game.isSorted = !game.isSorted;
+                renderNumbers();
+            });
+
+            document.getElementById('btn-new').addEventListener('click', () => {
+                generateSeries();
+            });
+
+            document.getElementById('btn-check').addEventListener('click', handleCheckAnswers);
+
+            ['input-mean', 'input-mode', 'input-median'].forEach(id => {
+                document.getElementById(id).addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleCheckAnswers();
+                    }
+                });
+            });
+
+            // Selettore difficoltà con controllo sblocco progressivo
+            document.querySelectorAll('.level-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!verifyVaultIntegrity()) return;
+                    const selected = btn.getAttribute('data-level');
+
+                    if (!isLevelUnlocked(selected)) {
+                        if (selected === 'intermedio') {
+                            showToast('🔒 Risolvi al 100% almeno 1 serie a livello Base per sbloccare Intermedio!', 'info');
+                        } else if (selected === 'avanzato') {
+                            showToast('🔒 Risolvi al 100% almeno 1 serie a livello Intermedio per sbloccare Sfida!', 'info');
+                        }
+                        return;
+                    }
+
+                    if (selected === game.level) return;
+
+                    game.level = selected;
+                    updateLevelButtonsUI();
+                    generateSeries();
+                });
+            });
+
+            // Pulsanti Tema, Regole e Report (Desktop & Mobile)
+            document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+            document.getElementById('btn-theme-mobile').addEventListener('click', toggleTheme);
+
+            document.getElementById('btn-rules').addEventListener('click', openRulesModal);
+            document.getElementById('btn-rules-mobile').addEventListener('click', openRulesModal);
+            document.getElementById('btn-close-rules').addEventListener('click', closeRulesModal);
+            document.getElementById('modal-rules').addEventListener('click', (e) => {
+                if (e.target.id === 'modal-rules') closeRulesModal();
+            });
+
+            document.getElementById('btn-report').addEventListener('click', openReportModal);
+            document.getElementById('btn-report-mobile').addEventListener('click', openReportModal);
+            document.getElementById('btn-close-modal').addEventListener('click', closeReportModal);
+            document.getElementById('modal-report').addEventListener('click', (e) => {
+                if (e.target.id === 'modal-report') closeReportModal();
+            });
+
+            document.getElementById('btn-copy-report').addEventListener('click', () => {
+                const summary = `🏆 Statistica Gym — CNOS FAP Arese - Romanato\n• Punteggio Totale: ${vault.points} pt\n• Serie Migliore: ${vault.maxStreak}\n• Esercizi Perfetti: ${vault.solvedCount}/${vault.totalAttempts}\n• Sigillo Verifica: ${vault.signature}`;
+                const tempArea = document.createElement('textarea');
+                tempArea.value = summary;
+                document.body.appendChild(tempArea);
+                tempArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('Risultato copiato negli appunti!', 'success');
+                } catch (err) {
+                    showToast('Impossibile copiare automaticamente.', 'error');
+                }
+                document.body.removeChild(tempArea);
+            });
+
+            document.getElementById('btn-reset-stats').addEventListener('click', () => {
+                resetVault(false);
+                closeReportModal();
+                generateSeries();
+                showToast('Nuova partita avviata: punteggio a 0.', 'info');
+            });
+
+            window.addEventListener('DOMContentLoaded', () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.classList.add('dark');
+                }
+                loadVault();
+                syncScoreUI();
+                generateSeries();
+            });
+        })();
+    </script>
 </body>
 </html>
